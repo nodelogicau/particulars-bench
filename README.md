@@ -110,6 +110,34 @@ export LOCAL_KEY=none
     --provider openai --base-url http://localhost:11434/v1 --api-key-env LOCAL_KEY --model llama3.1:70b
 ```
 
+### On a Claude subscription
+
+Development runs can use a Claude plan instead of an API key, through a local proxy that answers
+with Claude Code. The one used here isn't public, but the bench only needs an OpenAI-compatible
+endpoint: give each role its URL.
+
+```sh
+export OPENAI_API_KEY=local    # whatever key the proxy expects
+PROXY=http://127.0.0.1:8799/v1
+
+./dist/particulars-bench answer --run results/dev --impl "$CLI" --per-type 1 --concurrency 2 \
+    --provider openai --base-url $PROXY --model claude-haiku-5-5 --effort low
+./dist/particulars-bench judge --run results/dev \
+    --judge-provider openai --judge-base-url $PROXY --judge-model claude-haiku-5-5 --judge-effort low
+./dist/particulars-bench report --run results/dev
+```
+
+- Always give `--judge-effort`: without it the judge sends `temperature: 0`, which a
+  proxy may refuse.
+- Start small; a full run can use up a plan window.
+- If the proxy is down or the plan runs out, `answer` and `judge` record the failures and still
+  exit 0. Check "Infrastructure failures" and "Ungraded" in the report.
+- Don't compare these scores with API-key runs, or publish them as such: a proxy can change what
+  the models are sent. Claude Code adds a note to each request, and thinking is not kept between
+  calls.
+
+### Judges and caveats
+
 Each judge's verdicts are kept apart (`judgments/<judge-label>/<variant>.jsonl`), so re-judging
 a run with another judge adds to it. `report` scores with one primary judge (`--judge-label`,
 or the only one) and reports every other judge's agreement with it per question type.
